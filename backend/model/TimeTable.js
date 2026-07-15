@@ -1,4 +1,5 @@
 import { sequelize } from '../config/db.js';
+import Teacher from './Teacher.js';
 
 const Timetable = sequelize.define('Timetable', {
   id: {
@@ -9,17 +10,21 @@ const Timetable = sequelize.define('Timetable', {
   teacher_id: {
     type: 'INTEGER',
     allowNull: false,
+    references: {
+      model: 'teachers',
+      key: 'id'
+    }
   },
   grade: {
     type: 'INTEGER',
     allowNull: false,
   },
   section: {
-    type: 'ENUM("A","B")',
+    type: 'ENUM("A", "B")',
     allowNull: false,
   },
   day: {
-    type: "ENUM('monday', 'tuesday', 'wednesday', 'thursday', 'friday')",
+    type: 'ENUM("monday","tuesday","wednesday","thursday","friday")',
     allowNull: false,
   },
   period: {
@@ -27,7 +32,7 @@ const Timetable = sequelize.define('Timetable', {
     allowNull: false,
   },
   subject: {
-    type: "ENUM('mathematics', 'science', 'english', 'nepali', 'social_studies', 'computer', 'accountancy', 'optional')",
+    type: 'ENUM("mathematics","science","english","nepali","social_studies","computer","accountancy","optional")',
     allowNull: false,
   },
   time: {
@@ -42,5 +47,8 @@ const Timetable = sequelize.define('Timetable', {
   timestamps: true,
   tableName: 'timetables',
 });
+
+Timetable.belongsTo(Teacher, { foreignKey: 'teacher_id' });
+Teacher.hasMany(Timetable, { foreignKey: 'teacher_id' });
 
 export default Timetable;

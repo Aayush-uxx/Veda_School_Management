@@ -1,5 +1,5 @@
 import { sequelize } from '../config/db.js';
-
+import Teacher from "./Teacher.js"
 const Leave = sequelize.define('Leave', {
   id: {
     type: 'INTEGER',
@@ -11,7 +11,7 @@ const Leave = sequelize.define('Leave', {
     allowNull: false,
   },
   date: {
-    type: 'DATEONLY',
+    type: 'DATE',
     allowNull: false,
   },
   reason: {
@@ -19,7 +19,7 @@ const Leave = sequelize.define('Leave', {
     allowNull: false,
   },
   status: {
-    type: "ENUM'pending', 'approved', 'rejected'",
+    type: "ENUM('pending', 'approved', 'rejected')",
     defaultValue: 'pending',
   },
   substitute_teacher_id: {
@@ -34,5 +34,8 @@ const Leave = sequelize.define('Leave', {
   timestamps: true,
   tableName: 'leaves',
 });
-
+Leave.belongsTo(Teacher, { as: 'teacher', foreignKey: 'teacher_id' });
+Leave.belongsTo(Teacher, { as: 'substitute', foreignKey: 'substitute_teacher_id' });
+Leave.belongsTo(Teacher, { as: 'approver', foreignKey: 'approved_by' });
+Teacher.hasMany(Leave, { as: 'leaves', foreignKey: 'teacher_id' });
 export default Leave;
