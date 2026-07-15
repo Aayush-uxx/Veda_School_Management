@@ -26,9 +26,7 @@ const Login = () => {
   return (
     <div style={{ maxWidth: '400px', margin: '100px auto', padding: '20px', border: '1px solid #ddd', borderRadius: '8px' }}>
       <h2 style={{ textAlign: 'center' }}>Login</h2>
-      
       {error && <p style={{ color: 'red', textAlign: 'center' }}>{error}</p>}
-
       <form onSubmit={handleSubmit}>
         <div style={{ marginBottom: '15px' }}>
           <label style={{ display: 'block', marginBottom: '5px' }}>Email</label>
@@ -40,7 +38,6 @@ const Login = () => {
             style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
           />
         </div>
-
         <div style={{ marginBottom: '15px' }}>
           <label style={{ display: 'block', marginBottom: '5px' }}>Password</label>
           <input
@@ -51,7 +48,6 @@ const Login = () => {
             style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
           />
         </div>
-
         <button
           type="submit"
           disabled={loading}
@@ -69,7 +65,6 @@ const Login = () => {
           {loading ? 'Logging in...' : 'Login'}
         </button>
       </form>
-
       <p style={{ textAlign: 'center', marginTop: '15px' }}>
         Don't have account? <Link to="/register">Register</Link>
       </p>

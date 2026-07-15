@@ -13,8 +13,12 @@ const TeacherPage = () => {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (user && user.id) {
+      fetchData();
+    } else {
+      setLoading(false);
+    }
+  }, [user]);
 
   const fetchData = async () => {
     try {
@@ -33,6 +37,7 @@ const TeacherPage = () => {
 
   const handleApplyLeave = async (e) => {
     e.preventDefault();
+    setMessage('');
     try {
       await API.post('/leaves', { date: leaveDate, reason: leaveReason });
       setMessage('Leave applied successfully!');
@@ -41,14 +46,24 @@ const TeacherPage = () => {
       setShowLeaveForm(false);
       fetchData();
     } catch (error) {
-      setMessage('Error applying leave');
+      setMessage(error.response?.data?.message || 'Error applying leave');
     }
+  };
+
+  const handleLogout = () => {
+    logout();
+    window.location.href = '/login';
   };
 
   if (loading) return <div style={{ padding: '20px' }}>Loading...</div>;
 
+  if (!user) {
+    return <div style={{ padding: '20px' }}>Please login</div>;
+  }
+
   return (
     <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'Arial' }}>
+      {/* Sidebar */}
       <div style={{ width: '200px', background: '#2c3e50', color: 'white', padding: '20px' }}>
         <h3 style={{ marginBottom: '30px' }}>Teacher Panel</h3>
         <p style={{ marginBottom: '5px' }}><strong>{user?.name}</strong></p>
@@ -70,7 +85,7 @@ const TeacherPage = () => {
         <hr style={{ borderColor: '#34495e', margin: '15px 0' }} />
         
         <button 
-          onClick={logout}
+          onClick={handleLogout}
           style={{
             width: '100%',
             padding: '10px',
@@ -85,9 +100,13 @@ const TeacherPage = () => {
           Logout
         </button>
       </div>
+
+      {/* Main Content */}
       <div style={{ flex: 1, padding: '30px', background: '#ecf0f1' }}>
         <h1 style={{ marginBottom: '20px' }}>Welcome, {user?.name}!</h1>
-                <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
+        
+        {/* Timetable Section */}
+        <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
           <h3 style={{ marginBottom: '15px' }}>My Timetable</h3>
           
           {timetable.length === 0 ? (
@@ -139,7 +158,7 @@ const TeacherPage = () => {
             boxShadow: '0 2px 5px rgba(0,0,0,0.1)'
           }}>
             <h3>Apply Leave</h3>
-            {message && <p style={{ color: 'green' }}>{message}</p>}
+            {message && <p style={{ color: message.includes('success') ? 'green' : 'red' }}>{message}</p>}
             <form onSubmit={handleApplyLeave}>
               <div style={{ marginBottom: '10px' }}>
                 <label>Date</label>
@@ -191,6 +210,8 @@ const TeacherPage = () => {
             </form>
           </div>
         )}
+
+        {/* Leave History */}
         {leaves.length > 0 && (
           <div style={{ marginTop: '20px', background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
             <h3>My Leave History</h3>
