@@ -15,7 +15,7 @@ const connectDB = async()=>{
     try {
         await sequelize.authenticate();
         console.log("mysql connect successfully !");
-        await sequelize.sync();
+        await sequelize.sync({ alter: true });
         console.log("All tables synced");
     } catch (error) {
         console.log("Failed to connect to the database !",error.message);

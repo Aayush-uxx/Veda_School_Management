@@ -74,7 +74,11 @@ export const login = async (req, res) => {
       });
   
     } catch (error) {
-      console.error('Login error:', error);
+      console.error('Login error detailed:', {
+        message: error.message,
+        stack: error.stack,
+        body: req.body
+      });
       res.status(500).json({ message: 'Server error', error: error.message });
     }
   };

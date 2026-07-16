@@ -1,46 +1,47 @@
 import { sequelize } from '../config/db.js';
+import { DataTypes } from 'sequelize';
 import Teacher from './Teacher.js';
 
 const Timetable = sequelize.define('Timetable', {
   id: {
-    type: 'INTEGER',
+    type: DataTypes.INTEGER,
     primaryKey: true,
     autoIncrement: true,
   },
   teacher_id: {
-    type: 'INTEGER',
-    allowNull: false,
+    type: DataTypes.INTEGER,
+    allowNull: true,
     references: {
       model: 'teachers',
       key: 'id'
     }
   },
   grade: {
-    type: 'INTEGER',
+    type: DataTypes.INTEGER,
     allowNull: false,
   },
   section: {
-    type: 'ENUM("A", "B")',
+    type: DataTypes.ENUM("A", "B"),
     allowNull: false,
   },
   day: {
-    type: 'ENUM("monday","tuesday","wednesday","thursday","friday")',
+    type: DataTypes.ENUM("monday","tuesday","wednesday","thursday","friday"),
     allowNull: false,
   },
   period: {
-    type: 'INTEGER',
+    type: DataTypes.INTEGER,
     allowNull: false,
   },
   subject: {
-    type: 'ENUM("mathematics","science","english","nepali","social_studies","computer","accountancy","optional")',
+    type: DataTypes.STRING(255), // Changed from ENUM to STRING for flexibility
     allowNull: false,
   },
   time: {
-    type: 'VARCHAR(255)',
+    type: DataTypes.STRING(255),
     allowNull: false,
   },
   is_permanent: {
-    type: 'BOOLEAN',
+    type: DataTypes.BOOLEAN,
     defaultValue: true,
   },
 }, {

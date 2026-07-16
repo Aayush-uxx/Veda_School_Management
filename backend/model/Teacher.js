@@ -1,46 +1,52 @@
 import { sequelize } from '../config/db.js';
+import { DataTypes } from 'sequelize';
 
 const Teacher = sequelize.define('Teacher', {
   id: {
-    type: 'INTEGER',
+    type: DataTypes.INTEGER,
     primaryKey: true,
     autoIncrement: true,
   },
   name: {
-    type: 'VARCHAR(255)',
+    type: DataTypes.STRING(255),
     allowNull: false,
   },
   email: {
-    type: 'VARCHAR(255)',
+    type: DataTypes.STRING(255),
     allowNull: false,
     unique: true,
   },
   password: {
-    type: 'VARCHAR(255)',
+    type: DataTypes.STRING(255),
     allowNull: false,
   },
   role: {
-    type: 'ENUM("admin","teacher")',
+    type: DataTypes.ENUM("admin","teacher"),
     defaultValue: 'teacher',
   },
   employment_type: {
-    type: 'ENUM("full-time","part-time")',
+    type: DataTypes.ENUM("full-time","part-time"),
     allowNull: false,
   },
   working_days: {
-    type: 'JSON',
+    type: DataTypes.JSON,
     allowNull: false,
     defaultValue: ['mon', 'tue', 'wed', 'thu', 'fri'],
   },
   subjects: {
-    type: 'JSON',
+    type: DataTypes.JSON,
     allowNull: false,
     defaultValue: [],
   },
   grades: {
-    type: 'JSON',
+    type: DataTypes.JSON,
     allowNull: false,
     defaultValue: [],
+  },
+  sections: {
+    type: DataTypes.JSON,
+    allowNull: false,
+    defaultValue: ['A', 'B'],
   },
 }, {
   timestamps: true,

@@ -12,7 +12,7 @@ const router = express.Router();
 
 router.use(protect);
 router.post('/', adminOnly, assignTeacher);
-router.get('/', adminOnly, getAllTimetable);
+router.get('/', getAllTimetable); // Allow teachers to see the whole school schedule
 router.delete('/:id', adminOnly, deleteTimetableEntry);
 router.get('/grade/:grade/section/:section', getTimetableByGrade);
 router.get('/teacher/:teacher_id', getTimetableByTeacher);

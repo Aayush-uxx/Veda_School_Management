@@ -1,16 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../../context/AuthContext';
-import API from '../../services/api';
+import React, { useState, useEffect } from "react";
+import { useAuth } from "../../context/AuthContext";
+import API from "../../services/api";
+import { DAYS, PERIODS, ALL_GRADES, getSubjectForSlot } from '../../utils/timetableLogic';
 
 const TeacherPage = () => {
   const { user, logout } = useAuth();
-  const [timetable, setTimetable] = useState([]);
-  const [leaves, setLeaves] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('my-timetable');
+  const [selectedGrade, setSelectedGrade] = useState('');
+  const [leaves, setLeaves] = useState([]);
   const [showLeaveForm, setShowLeaveForm] = useState(false);
-  const [leaveDate, setLeaveDate] = useState('');
-  const [leaveReason, setLeaveReason] = useState('');
-  const [message, setMessage] = useState('');
+  const [leaveDate, setLeaveDate] = useState("");
+  const [leaveReason, setLeaveReason] = useState("");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     if (user && user.id) {
@@ -22,222 +26,210 @@ const TeacherPage = () => {
 
   const fetchData = async () => {
     try {
-      const [timetableRes, leavesRes] = await Promise.all([
-        API.get(`/timetable/teacher/${user.id}`),
+      const [teachersRes, subjectsRes, leavesRes] = await Promise.all([
+        API.get('/teachers'),
+        API.get('/subjects'),
         API.get('/leaves/my-leaves')
       ]);
-      setTimetable(timetableRes.data.timetable || []);
+      setTeachers(teachersRes.data.teachers || []);
+      setSubjects(subjectsRes.data.subjects || []);
       setLeaves(leavesRes.data.leaves || []);
     } catch (error) {
-      console.error('Error fetching data:', error);
+      console.error("Error fetching data:", error);
     } finally {
       setLoading(false);
     }
   };
 
+  const printTable = (id) => {
+    const content = document.getElementById(id).innerHTML;
+    const win = window.open('', '_blank');
+    win.document.write(`<html><head><title>Timetable</title><style>table{border-collapse:collapse;width:100%;}th,td{border:1px solid #000;padding:8px;text-align:center;}thead th{background:#3498db;color:#fff;}@media print{.no-print{display:none;}}</style></head><body>${content}</body></html>`);
+    win.document.close();
+    win.focus();
+    win.print();
+  };
+
+  const downloadCSV = (id, title) => {
+    const table = document.getElementById(id).querySelector('table');
+    const rows = Array.from(table.querySelectorAll('tr'));
+    const csvContent = rows.map(row => {
+      const cols = Array.from(row.querySelectorAll('th, td'));
+      return cols.map(col => `"${col.innerText.replace(/\n/g, ' ')}"`).join(',');
+    }).join('\n');
+    
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${title.replace(/ /g, '_')}.csv`;
+    a.click();
+  };
+
   const handleApplyLeave = async (e) => {
     e.preventDefault();
-    setMessage('');
     try {
-      await API.post('/leaves', { date: leaveDate, reason: leaveReason });
-      setMessage('Leave applied successfully!');
-      setLeaveDate('');
-      setLeaveReason('');
+      await API.post("/leaves", { date: leaveDate, reason: leaveReason });
+      setMessage("Leave applied successfully!");
+      setLeaveDate("");
+      setLeaveReason("");
       setShowLeaveForm(false);
       fetchData();
     } catch (error) {
-      setMessage(error.response?.data?.message || 'Error applying leave');
+      setMessage(error.response?.data?.message || "Error applying leave");
     }
   };
 
-  const handleLogout = () => {
-    logout();
-    window.location.href = '/login';
-  };
-
-  if (loading) return <div style={{ padding: '20px' }}>Loading...</div>;
-
-  if (!user) {
-    return <div style={{ padding: '20px' }}>Please login</div>;
-  }
+  if (loading) return <div style={{ padding: "20px" }}>Loading...</div>;
+  if (!user) return <div style={{ padding: "20px" }}>Please login</div>;
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'Arial' }}>
+    <div style={{ display: "flex", minHeight: "100vh", fontFamily: "Arial" }}>
       {/* Sidebar */}
-      <div style={{ width: '200px', background: '#2c3e50', color: 'white', padding: '20px' }}>
-        <h3 style={{ marginBottom: '30px' }}>Teacher Panel</h3>
-        <p style={{ marginBottom: '5px' }}><strong>{user?.name}</strong></p>
-        <p style={{ marginBottom: '20px', fontSize: '14px', color: '#bdc3c7' }}>{user?.email}</p>
-        
-        <hr style={{ borderColor: '#34495e', margin: '15px 0' }} />
-        
-        <p style={{ margin: '10px 0' }}>📋 My Timetable</p>
-        <p style={{ margin: '10px 0', cursor: 'pointer' }} onClick={() => setShowLeaveForm(!showLeaveForm)}>
-          📝 Apply Leave
-        </p>
-        <p style={{ margin: '10px 0' }}>
-          📊 Leave Status: 
-          <span style={{ color: leaves.filter(l => l.status === 'pending').length > 0 ? 'orange' : 'green' }}>
-            {leaves.filter(l => l.status === 'pending').length} pending
-          </span>
-        </p>
-        
-        <hr style={{ borderColor: '#34495e', margin: '15px 0' }} />
-        
-        <button 
-          onClick={handleLogout}
-          style={{
-            width: '100%',
-            padding: '10px',
-            background: '#e74c3c',
-            color: 'white',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            marginTop: '20px'
-          }}
-        >
-          Logout
-        </button>
+      <div className="sidebar no-print" style={{ width: "220px", background: "#2c3e50", color: "white", padding: "20px" }}>
+        <h3>Teacher Panel</h3>
+        <p><strong>{user?.name}</strong></p>
+        <p style={{ fontSize: "14px", color: "#bdc3c7" }}>{user?.email}</p>
+        <hr style={{ borderColor: "#34495e", margin: "15px 0" }} />
+        <p onClick={() => setActiveTab('my-timetable')} style={{ cursor: 'pointer', padding: '10px', background: activeTab === 'my-timetable' ? '#34495e' : '', borderRadius: '4px' }}>📋 My Timetable</p>
+        <p onClick={() => setActiveTab('whole-school')} style={{ cursor: 'pointer', padding: '10px', background: activeTab === 'whole-school' ? '#34495e' : '', borderRadius: '4px' }}>🌐 Whole School</p>
+        <p onClick={() => setActiveTab('leaves')} style={{ cursor: 'pointer', padding: '10px', background: activeTab === 'leaves' ? '#34495e' : '', borderRadius: '4px' }}>📝 Apply Leave</p>
+        <button onClick={logout} style={{ width: '100%', marginTop: '20px', padding: '10px', background: '#e74c3c', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Logout</button>
       </div>
 
-      {/* Main Content */}
-      <div style={{ flex: 1, padding: '30px', background: '#ecf0f1' }}>
-        <h1 style={{ marginBottom: '20px' }}>Welcome, {user?.name}!</h1>
-        
-        {/* Timetable Section */}
-        <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
-          <h3 style={{ marginBottom: '15px' }}>My Timetable</h3>
-          
-          {timetable.length === 0 ? (
-            <div style={{ 
-              textAlign: 'center', 
-              padding: '40px', 
-              background: '#f8f9fa', 
-              borderRadius: '8px',
-              color: '#7f8c8d'
-            }}>
-              <p style={{ fontSize: '18px' }}>⏳ Waiting for timetable generation...</p>
-              <p style={{ fontSize: '14px', marginTop: '10px' }}>Admin will assign your classes soon.</p>
+      <div style={{ flex: 1, padding: "30px", background: "#f4f7f6", overflowY: 'auto' }}>
+        {activeTab === 'my-timetable' && (
+          <div id="personal-table" style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2>My Personal Schedule</h2>
+              <div className="no-print">
+                <button onClick={() => downloadCSV('personal-table', 'My_Timetable')} style={{ background: '#27ae60', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', marginRight: '5px' }}>CSV</button>
+                <button onClick={() => printTable('personal-table')} style={{ background: '#8e44ad', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer' }}>Print</button>
+              </div>
             </div>
-          ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '15px' }}>
               <thead>
                 <tr style={{ background: '#3498db', color: 'white' }}>
-                  <th style={{ padding: '10px', textAlign: 'left' }}>Day</th>
-                  <th style={{ padding: '10px', textAlign: 'left' }}>Period</th>
-                  <th style={{ padding: '10px', textAlign: 'left' }}>Grade</th>
-                  <th style={{ padding: '10px', textAlign: 'left' }}>Section</th>
-                  <th style={{ padding: '10px', textAlign: 'left' }}>Subject</th>
-                  <th style={{ padding: '10px', textAlign: 'left' }}>Time</th>
+                  <th style={{ padding: '12px', border: '1px solid #ddd' }}>Day/Period</th>
+                  {PERIODS.map(p => <th key={p.id} style={{ padding: '12px', border: '1px solid #ddd' }}>{p.isBreak ? 'Break' : p.name}<br/><small>{p.time}</small></th>)}
                 </tr>
               </thead>
               <tbody>
-                {timetable.map((item, index) => (
-                  <tr key={index} style={{ borderBottom: '1px solid #ddd' }}>
-                    <td style={{ padding: '10px' }}>{item.day}</td>
-                    <td style={{ padding: '10px' }}>{item.period}</td>
-                    <td style={{ padding: '10px' }}>{item.grade}</td>
-                    <td style={{ padding: '10px' }}>{item.section}</td>
-                    <td style={{ padding: '10px' }}>{item.subject}</td>
-                    <td style={{ padding: '10px' }}>{item.time}</td>
+                {DAYS.map(day => (
+                  <tr key={day}>
+                    <td style={{ padding: '12px', border: '1px solid #ddd', fontWeight: 'bold', background: '#f8f9fa' }}>{day}</td>
+                    {PERIODS.map(period => {
+                      if (period.isBreak) return <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd', background: '#f9f9f9' }}>-</td>;
+                      
+                      // Check all grades to see where THIS teacher is assigned
+                      const activeSlots = ALL_GRADES.map(grade => {
+                        const subjectName = getSubjectForSlot(grade, period.id, subjects.map(s => s.name));
+                        // If this teacher teaches THIS subject in THIS grade
+                        const isMine = user.subjects?.includes(subjectName) && user.grades?.includes(grade);
+                        return isMine ? { subjectName, grade } : null;
+                      }).filter(Boolean);
+
+                      return (
+                        <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd' }}>
+                          {activeSlots.length > 0 ? activeSlots.map((slot, i) => (
+                            <div key={i} style={{ marginBottom: i < activeSlots.length - 1 ? '5px' : 0 }}>
+                              <div style={{ fontWeight: 'bold', color: '#2980b9' }}>{slot.subjectName}</div>
+                              <div style={{ fontSize: '11px', color: '#7f8c8d' }}>{slot.grade}</div>
+                            </div>
+                          )) : '-'}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
             </table>
-          )}
-        </div>
-
-        {/* Leave Form */}
-        {showLeaveForm && (
-          <div style={{ 
-            marginTop: '20px', 
-            background: 'white', 
-            padding: '20px', 
-            borderRadius: '8px',
-            boxShadow: '0 2px 5px rgba(0,0,0,0.1)'
-          }}>
-            <h3>Apply Leave</h3>
-            {message && <p style={{ color: message.includes('success') ? 'green' : 'red' }}>{message}</p>}
-            <form onSubmit={handleApplyLeave}>
-              <div style={{ marginBottom: '10px' }}>
-                <label>Date</label>
-                <input
-                  type="date"
-                  value={leaveDate}
-                  onChange={(e) => setLeaveDate(e.target.value)}
-                  required
-                  style={{ width: '100%', padding: '8px', marginTop: '5px' }}
-                />
-              </div>
-              <div style={{ marginBottom: '10px' }}>
-                <label>Reason</label>
-                <textarea
-                  value={leaveReason}
-                  onChange={(e) => setLeaveReason(e.target.value)}
-                  required
-                  style={{ width: '100%', padding: '8px', marginTop: '5px', minHeight: '80px' }}
-                />
-              </div>
-              <button 
-                type="submit"
-                style={{
-                  padding: '10px 20px',
-                  background: '#2ecc71',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '4px',
-                  cursor: 'pointer'
-                }}
-              >
-                Submit Leave
-              </button>
-              <button 
-                type="button"
-                onClick={() => setShowLeaveForm(false)}
-                style={{
-                  padding: '10px 20px',
-                  background: '#95a5a6',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                  marginLeft: '10px'
-                }}
-              >
-                Cancel
-              </button>
-            </form>
           </div>
         )}
 
-        {/* Leave History */}
-        {leaves.length > 0 && (
-          <div style={{ marginTop: '20px', background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
+        {activeTab === 'whole-school' && (
+          <div>
+            <h2>Whole School Schedule</h2>
+            <div style={{ marginBottom: '20px' }}>
+              <select value={selectedGrade} onChange={e => setSelectedGrade(e.target.value)} style={{ padding: '8px', marginRight: '10px' }}>
+                <option value="">Select Grade</option>
+                {ALL_GRADES.map(g => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+
+            {selectedGrade && (
+              <div id="school-view" style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3>{selectedGrade} Timetable</h3>
+                  <div className="no-print">
+                    <button onClick={() => downloadCSV('school-view', selectedGrade)} style={{ background: '#27ae60', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', marginRight: '5px' }}>CSV</button>
+                    <button onClick={() => printTable('school-view')} style={{ background: '#8e44ad', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer' }}>Print</button>
+                  </div>
+                </div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '15px' }}>
+                  <thead>
+                    <tr style={{ background: '#2c3e50', color: 'white' }}>
+                      <th style={{ padding: '12px', border: '1px solid #ddd' }}>Day/Period</th>
+                      {PERIODS.map(p => <th key={p.id} style={{ padding: '12px', border: '1px solid #ddd' }}>{p.isBreak ? 'Break' : p.name}<br/><small>{p.time}</small></th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {DAYS.map(day => (
+                      <tr key={day}>
+                        <td style={{ padding: '12px', border: '1px solid #ddd', fontWeight: 'bold', background: '#f8f9fa' }}>{day}</td>
+                        {PERIODS.map(period => {
+                          if (period.isBreak) return <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd', background: '#f9f9f9', color: '#999' }}>Break</td>;
+                          const subjectName = getSubjectForSlot(selectedGrade, period.id, subjects.map(s => s.name));
+                          const assignedTeacher = teachers.find(t => t.subjects?.includes(subjectName) && t.grades?.includes(selectedGrade));
+                          return (
+                            <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd' }}>
+                              <div style={{ fontWeight: 'bold', color: '#2980b9' }}>{subjectName || '-'}</div>
+                              <div style={{ fontSize: '11px', color: '#7f8c8d' }}>{assignedTeacher ? assignedTeacher.name : '-'}</div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'leaves' && (
+          <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
+            <h2>Leave Management</h2>
+            <button onClick={() => setShowLeaveForm(!showLeaveForm)} style={{ marginBottom: '15px', padding: '8px 16px', cursor: 'pointer' }}>{showLeaveForm ? 'Cancel' : 'Apply for Leave'}</button>
+            
+            {showLeaveForm && (
+              <form onSubmit={handleApplyLeave} style={{ marginBottom: '20px', background: '#f8f9fa', padding: '15px', borderRadius: '4px' }}>
+                <div style={{ marginBottom: '10px' }}>
+                  <label style={{ display: 'block' }}>Date</label>
+                  <input type="date" value={leaveDate} onChange={e => setLeaveDate(e.target.value)} required style={{ padding: '8px', width: '200px' }} />
+                </div>
+                <div style={{ marginBottom: '10px' }}>
+                  <label style={{ display: 'block' }}>Reason</label>
+                  <textarea value={leaveReason} onChange={e => setLeaveReason(e.target.value)} required style={{ padding: '8px', width: '100%', minHeight: '60px' }} />
+                </div>
+                <button type="submit" style={{ padding: '8px 16px', background: '#2ecc71', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Submit Application</button>
+              </form>
+            )}
+
             <h3>My Leave History</h3>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '10px' }}>
               <thead>
-                <tr style={{ background: '#ecf0f1' }}>
-                  <th style={{ padding: '10px', textAlign: 'left' }}>Date</th>
-                  <th style={{ padding: '10px', textAlign: 'left' }}>Reason</th>
-                  <th style={{ padding: '10px', textAlign: 'left' }}>Status</th>
+                <tr style={{ background: '#f39c12', color: 'white' }}>
+                  <th style={{ padding: '12px' }}>Date</th><th style={{ padding: '12px' }}>Reason</th><th style={{ padding: '12px' }}>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {leaves.map((leave, index) => (
-                  <tr key={index} style={{ borderBottom: '1px solid #ddd' }}>
-                    <td style={{ padding: '10px' }}>{leave.date}</td>
-                    <td style={{ padding: '10px' }}>{leave.reason}</td>
-                    <td style={{ padding: '10px' }}>
-                      <span style={{
-                        padding: '3px 10px',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                        background: leave.status === 'pending' ? '#f39c12' : leave.status === 'approved' ? '#2ecc71' : '#e74c3c',
-                        color: 'white'
-                      }}>
-                        {leave.status}
-                      </span>
+                {leaves.length === 0 ? <tr><td colSpan="3" style={{ padding: '20px', textAlign: 'center' }}>No leave records.</td></tr> : leaves.map(l => (
+                  <tr key={l.id} style={{ borderBottom: '1px solid #eee' }}>
+                    <td style={{ padding: '12px', textAlign: 'center' }}>{l.date}</td>
+                    <td style={{ padding: '12px', textAlign: 'center' }}>{l.reason}</td>
+                    <td style={{ padding: '12px', textAlign: 'center' }}>
+                      <span style={{ padding: '4px 8px', borderRadius: '12px', fontSize: '12px', background: l.status === 'pending' ? '#f39c12' : l.status === 'approved' ? '#27ae60' : '#e74c3c', color: 'white' }}>{l.status}</span>
                     </td>
                   </tr>
                 ))}

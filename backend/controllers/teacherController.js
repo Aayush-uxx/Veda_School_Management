@@ -1,5 +1,6 @@
 import Teacher from '../model/Teacher.js';
 import bcrypt from 'bcryptjs';
+import { syncTeacherTimetable } from './timetableController.js';
 
 export const getAllTeachers = async (req, res) => {
   try {
@@ -31,7 +32,7 @@ export const getTeacherById = async (req, res) => {
 
 export const createTeacher = async (req, res) => {
   try {
-    const { name, email, password, employment_type, subjects, grades } = req.body;
+    let { name, email, password, employment_type, subjects, grades, sections } = req.body;
 
     const existing = await Teacher.findOne({ where: { email } });
     if (existing) {
@@ -45,6 +46,11 @@ export const createTeacher = async (req, res) => {
       ? ['mon', 'tue', 'wed', 'thu', 'fri']
       : ['mon', 'wed', 'fri'];
 
+    // Robust array conversion for subjects, grades and sections
+    const finalSubjects = Array.isArray(subjects) ? subjects : (typeof subjects === 'string' ? subjects.split(',').map(s => s.trim()).filter(s => s !== '') : []);
+    const finalGrades = Array.isArray(grades) ? grades : (typeof grades === 'string' ? grades.split(',').map(g => parseInt(g.trim())).filter(g => !isNaN(g)) : []);
+    const finalSections = Array.isArray(sections) ? sections : (typeof sections === 'string' ? sections.split(',').map(s => s.trim().toUpperCase()).filter(s => s !== '') : ['A', 'B']);
+
     const teacher = await Teacher.create({
       name,
       email,
@@ -52,12 +58,16 @@ export const createTeacher = async (req, res) => {
       role: 'teacher',
       employment_type,
       working_days,
-      subjects: subjects || [],
-      grades: grades || [],
+      subjects: finalSubjects,
+      grades: finalGrades,
+      sections: finalSections
     });
 
+    // Auto-generate timetable assignments
+    await syncTeacherTimetable(teacher.id);
+
     const { password: _, ...teacherData } = teacher.toJSON();
-    res.status(201).json({ success: true, message: 'Teacher created', teacher: teacherData });
+    res.status(201).json({ success: true, message: 'Teacher created and timetable synced', teacher: teacherData });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
@@ -70,7 +80,7 @@ export const updateTeacher = async (req, res) => {
       return res.status(404).json({ message: 'Teacher not found' });
     }
 
-    const { name, email, employment_type, subjects, grades } = req.body;
+    let { name, email, employment_type, subjects, grades, sections } = req.body;
 
     let working_days = teacher.working_days;
     if (employment_type) {
@@ -79,17 +89,25 @@ export const updateTeacher = async (req, res) => {
         : ['mon', 'wed', 'fri'];
     }
 
+    const finalSubjects = subjects !== undefined ? (Array.isArray(subjects) ? subjects : (typeof subjects === 'string' ? subjects.split(',').map(s => s.trim()).filter(s => s !== '') : [])) : teacher.subjects;
+    const finalGrades = grades !== undefined ? (Array.isArray(grades) ? grades : (typeof grades === 'string' ? grades.split(',').map(g => parseInt(g.trim())).filter(g => !isNaN(g)) : [])) : teacher.grades;
+    const finalSections = sections !== undefined ? (Array.isArray(sections) ? sections : (typeof sections === 'string' ? sections.split(',').map(s => s.trim().toUpperCase()).filter(s => s !== '') : [])) : teacher.sections;
+
     await teacher.update({
       name: name || teacher.name,
       email: email || teacher.email,
       employment_type: employment_type || teacher.employment_type,
       working_days,
-      subjects: subjects || teacher.subjects,
-      grades: grades || teacher.grades,
+      subjects: finalSubjects,
+      grades: finalGrades,
+      sections: finalSections
     });
 
+    // Re-sync timetable assignments
+    await syncTeacherTimetable(teacher.id);
+
     const { password: _, ...teacherData } = teacher.toJSON();
-    res.json({ success: true, message: 'Teacher updated', teacher: teacherData });
+    res.json({ success: true, message: 'Teacher updated and timetable synced', teacher: teacherData });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
