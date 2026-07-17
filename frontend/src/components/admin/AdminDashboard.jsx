@@ -149,7 +149,6 @@ const AdminDashboard = () => {
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'Arial' }}>
-      {/* Sidebar */}
       <div className="sidebar no-print" style={{ width: '220px', background: '#2c3e50', color: 'white', padding: '20px' }}>
         <h3>Scheduler Admin</h3>
         <hr style={{ margin: '15px 0', borderColor: '#34495e' }} />
