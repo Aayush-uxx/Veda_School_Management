@@ -115,7 +115,7 @@ const TeacherPage = () => {
                 </tr>
               </thead>
               <tbody>
-                {DAYS.map(day => (
+                {DAYS.map((day, dayIndex) => (
                   <tr key={day}>
                     <td style={{ padding: '12px', border: '1px solid #ddd', fontWeight: 'bold', background: '#f8f9fa' }}>{day}</td>
                     {PERIODS.map(period => {
@@ -123,7 +123,7 @@ const TeacherPage = () => {
                       
                       // Check all grades to see where THIS teacher is assigned
                       const activeSlots = ALL_GRADES.map(grade => {
-                        const subjectName = getSubjectForSlot(grade, period.id, subjects.map(s => s.name));
+                        const subjectName = getSubjectForSlot(grade, period.id, subjects.map(s => s.name), dayIndex);
                         // If this teacher teaches THIS subject in THIS grade
                         const isMine = user.subjects?.includes(subjectName) && user.grades?.includes(grade);
                         return isMine ? { subjectName, grade } : null;
@@ -174,12 +174,12 @@ const TeacherPage = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {DAYS.map(day => (
+                    {DAYS.map((day, dayIndex) => (
                       <tr key={day}>
                         <td style={{ padding: '12px', border: '1px solid #ddd', fontWeight: 'bold', background: '#f8f9fa' }}>{day}</td>
                         {PERIODS.map(period => {
                           if (period.isBreak) return <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd', background: '#f9f9f9', color: '#999' }}>Break</td>;
-                          const subjectName = getSubjectForSlot(selectedGrade, period.id, subjects.map(s => s.name));
+                          const subjectName = getSubjectForSlot(selectedGrade, period.id, subjects.map(s => s.name), dayIndex);
                           const assignedTeacher = teachers.find(t => t.subjects?.includes(subjectName) && t.grades?.includes(selectedGrade));
                           return (
                             <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd' }}>

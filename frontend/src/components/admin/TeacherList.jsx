@@ -59,9 +59,11 @@ const TeacherList = () => {
                 <td className="p-3">
                   <button
                     onClick={() => deleteTeacher(teacher.id)}
-                    className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 text-sm"
+                    aria-label="Delete teacher"
+                    title="Delete teacher"
+                    className="bg-red-500 text-white w-7 h-7 rounded-full hover:bg-red-600 text-sm leading-none"
                   >
-                    Delete
+                    ✕
                   </button>
                 </td>
               </tr>

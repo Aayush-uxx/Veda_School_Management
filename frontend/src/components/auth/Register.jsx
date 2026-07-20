@@ -1,25 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from 'react-router-dom';
+import API from '../../services/api';
+import { ALL_GRADES } from '../../utils/timetableLogic';
 
 const Register = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [employmentType, setEmploymentType] = useState('full-time');
+  const [subjects, setSubjects] = useState([]);
+  const [subjectsLoading, setSubjectsLoading] = useState(true);
   const [selectedSubjects, setSelectedSubjects] = useState([]);
   const [selectedGrades, setSelectedGrades] = useState([]);
   const [error, setError] = useState('');
   const { register, loading } = useAuth();
 
-  const subjects = ['mathematics', 'science', 'english', 'nepali', 'social_studies', 'computer', 'accountancy', 'optional'];
-  const grades = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  // Subjects and grades must match the exact values used everywhere else
+  // in the app (Admin's subject list and the shared ALL_GRADES list),
+  // otherwise a registered teacher's name never matches up with the
+  // generated timetable slots.
+  useEffect(() => {
+    const fetchSubjects = async () => {
+      try {
+        const res = await API.get('/subjects');
+        setSubjects(res.data.subjects || []);
+      } catch (err) {
+        console.error('Error fetching subjects:', err);
+      } finally {
+        setSubjectsLoading(false);
+      }
+    };
+    fetchSubjects();
+  }, []);
 
-  const handleSubjectChange = (subject) => {
-    if (selectedSubjects.includes(subject)) {
-      setSelectedSubjects(selectedSubjects.filter(s => s !== subject));
+  const handleSubjectChange = (subjectName) => {
+    if (selectedSubjects.includes(subjectName)) {
+      setSelectedSubjects(selectedSubjects.filter(s => s !== subjectName));
     } else {
-      setSelectedSubjects([...selectedSubjects, subject]);
+      setSelectedSubjects([...selectedSubjects, subjectName]);
     }
   };
 
@@ -112,31 +131,37 @@ const Register = () => {
 
         <div style={{ marginBottom: '15px' }}>
           <label style={{ display: 'block', marginBottom: '5px' }}>Subjects</label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '5px' }}>
-            {subjects.map(subject => (
-              <label key={subject}>
-                <input
-                  type="checkbox"
-                  checked={selectedSubjects.includes(subject)}
-                  onChange={() => handleSubjectChange(subject)}
-                />
-                <span style={{ marginLeft: '5px' }}>{subject.replace('_', ' ')}</span>
-              </label>
-            ))}
-          </div>
+          {subjectsLoading ? (
+            <p style={{ color: '#888', margin: 0 }}>Loading subjects...</p>
+          ) : subjects.length === 0 ? (
+            <p style={{ color: '#888', margin: 0 }}>No subjects available yet. Ask an admin to add subjects first.</p>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '5px' }}>
+              {subjects.map(subject => (
+                <label key={subject.id}>
+                  <input
+                    type="checkbox"
+                    checked={selectedSubjects.includes(subject.name)}
+                    onChange={() => handleSubjectChange(subject.name)}
+                  />
+                  <span style={{ marginLeft: '5px' }}>{subject.name}</span>
+                </label>
+              ))}
+            </div>
+          )}
         </div>
 
         <div style={{ marginBottom: '15px' }}>
           <label style={{ display: 'block', marginBottom: '5px' }}>Grades</label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '5px' }}>
-            {grades.map(grade => (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '5px' }}>
+            {ALL_GRADES.map(grade => (
               <label key={grade}>
                 <input
                   type="checkbox"
                   checked={selectedGrades.includes(grade)}
                   onChange={() => handleGradeChange(grade)}
                 />
-                <span style={{ marginLeft: '5px' }}>Grade {grade}</span>
+                <span style={{ marginLeft: '5px' }}>{grade}</span>
               </label>
             ))}
           </div>

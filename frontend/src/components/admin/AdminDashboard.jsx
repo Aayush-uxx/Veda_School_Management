@@ -113,13 +113,13 @@ const AdminDashboard = () => {
   const downloadCSV = (grade) => {
     const subjectList = subjects.map(s => s.name);
     const headers = ['Day', ...PERIODS.map(p => p.isBreak ? 'Break' : p.name)];
-    const rows = DAYS.map(day => {
+    const rows = DAYS.map((day, dayIndex) => {
       const row = [day];
       PERIODS.forEach(period => {
         if (period.isBreak) {
           row.push('Break');
         } else {
-          const subjectName = getSubjectForSlot(grade, period.id, subjectList);
+          const subjectName = getSubjectForSlot(grade, period.id, subjectList, dayIndex);
           const teacher = teachers.find(t => t.subjects?.includes(subjectName) && t.grades?.includes(grade));
           row.push(`${subjectName || '-'} (${teacher ? teacher.name : '-'})`);
         }
@@ -185,10 +185,10 @@ const AdminDashboard = () => {
               <tbody>
                 {teachers.length === 0 ? <tr><td colSpan="4" style={{ padding: '20px', textAlign: 'center' }}>No teachers added yet.</td></tr> : teachers.map(t => (
                   <tr key={t.id} style={{ borderBottom: '1px solid #eee' }}>
-                    <td style={{ padding: '12px', textAlign: 'center' }}>{t.subjects?.[0] || '-'}</td>
-                    <td style={{ padding: '12px', textAlign: 'center' }}>{t.grades?.[0] || '-'}</td>
+                    <td style={{ padding: '12px', textAlign: 'center' }}>{t.subjects?.length ? t.subjects.join(', ') : '-'}</td>
+                    <td style={{ padding: '12px', textAlign: 'center' }}>{t.grades?.length ? t.grades.join(', ') : '-'}</td>
                     <td style={{ padding: '12px', textAlign: 'center' }}>{t.name}</td>
-                    <td style={{ padding: '12px', textAlign: 'center' }}><button onClick={() => deleteTeacher(t.id)} style={{ background: '#e74c3c', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer' }}>Remove</button></td>
+                    <td style={{ padding: '12px', textAlign: 'center' }}><button onClick={() => deleteTeacher(t.id)} aria-label="Remove teacher" title="Remove teacher" style={{ background: '#e74c3c', color: 'white', border: 'none', width: '28px', height: '28px', borderRadius: '50%', cursor: 'pointer', fontSize: '14px', lineHeight: 1 }}>✕</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -216,7 +216,7 @@ const AdminDashboard = () => {
                   <tr key={s.id} style={{ borderBottom: '1px solid #eee' }}>
                     <td style={{ padding: '12px', textAlign: 'center' }}>{s.name}</td>
                     <td style={{ padding: '12px', textAlign: 'center' }}>{s.code}</td>
-                    <td style={{ padding: '12px', textAlign: 'center' }}><button onClick={() => deleteSubject(s.id)} style={{ background: '#e74c3c', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer' }}>Delete</button></td>
+                    <td style={{ padding: '12px', textAlign: 'center' }}><button onClick={() => deleteSubject(s.id)} aria-label="Delete subject" title="Delete subject" style={{ background: '#e74c3c', color: 'white', border: 'none', width: '28px', height: '28px', borderRadius: '50%', cursor: 'pointer', fontSize: '14px', lineHeight: 1 }}>✕</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -254,12 +254,12 @@ const AdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {DAYS.map(day => (
+                    {DAYS.map((day, dayIndex) => (
                       <tr key={day}>
                         <td style={{ padding: '12px', border: '1px solid #ddd', fontWeight: 'bold', background: '#f8f9fa' }}>{day}</td>
                         {PERIODS.map(period => {
                           if (period.isBreak) return <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd', background: '#f9f9f9', color: '#999' }}>Break</td>;
-                          const subjectName = getSubjectForSlot(grade, period.id, subjects.map(s => s.name));
+                          const subjectName = getSubjectForSlot(grade, period.id, subjects.map(s => s.name), dayIndex);
                           const assignedTeacher = teachers.find(t => t.subjects?.includes(subjectName) && t.grades?.includes(grade));
                           return (
                             <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd' }}>
