@@ -45,8 +45,6 @@ export const createTeacher = async (req, res) => {
     let working_days = employment_type === 'full-time' 
       ? ['mon', 'tue', 'wed', 'thu', 'fri']
       : ['mon', 'wed', 'fri'];
-
-    // Robust array conversion for subjects, grades and sections
     const finalSubjects = Array.isArray(subjects) ? subjects : (typeof subjects === 'string' ? subjects.split(',').map(s => s.trim()).filter(s => s !== '') : []);
     const finalGrades = Array.isArray(grades) ? grades : (typeof grades === 'string' ? grades.split(',').map(g => parseInt(g.trim())).filter(g => !isNaN(g)) : []);
     const finalSections = Array.isArray(sections) ? sections : (typeof sections === 'string' ? sections.split(',').map(s => s.trim().toUpperCase()).filter(s => s !== '') : ['A', 'B']);

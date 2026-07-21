@@ -36,29 +36,35 @@ export const syncTeacherTimetable = async (teacherId) => {
 
     const { subjects, grades, sections } = teacher;
 
-    // First, clear this teacher from all slots to re-assign correctly
+    // Clear existing slots for this teacher
     await Timetable.update({ teacher_id: null }, { where: { teacher_id: teacherId } });
 
-    // Now, find all slots that match the teacher's profile and assign them
-    // Note: This logic assumes one teacher per (Grade, Section, Subject)
-    // We update teacher_id where subject is in teacher.subjects AND grade is in teacher.grades AND section is in teacher.sections
-    
-    // Using Sequelize to update
-    await Timetable.update(
-      { teacher_id: teacherId },
-      { 
-        where: {
-          subject: subjects,
-          grade: grades,
-          section: sections
-        }
+    // Find all slots matching the teacher's profile
+    const slots = await Timetable.findAll({
+      where: {
+        subject: subjects,
+        grade: grades,
+        section: sections,
+      },
+    });
+
+    // Check for conflicts before assigning
+    const assignedSlots = {};
+    for (const slot of slots) {
+      const key = `${slot.day}-${slot.period}`;
+      if (assignedSlots[key]) {
+        console.error(`Conflict detected for teacher ${teacherId} on ${key}`);
+        continue; // Skip conflicting slots
       }
-    );
+      assignedSlots[key] = true;
+
+      // Assign teacher to the slot
+      await slot.update({ teacher_id: teacherId });
+    }
   } catch (error) {
     console.error('Error syncing teacher timetable:', error);
   }
 };
-
 export const assignTeacher = async (req, res) => {
   // This handles both creating/updating a slot and manual teacher assignment
   try {

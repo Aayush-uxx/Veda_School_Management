@@ -36,6 +36,10 @@ const Timetable = sequelize.define('Timetable', {
     type: DataTypes.STRING(255), // Changed from ENUM to STRING for flexibility
     allowNull: false,
   },
+  day: {
+    type: DataTypes.ENUM("sunday","monday","tuesday","wednesday","thursday","friday"),
+    allowNull: false,
+  },
   time: {
     type: DataTypes.STRING(255),
     allowNull: false,
