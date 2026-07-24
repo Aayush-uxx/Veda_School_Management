@@ -20,8 +20,6 @@ export const PERIODS = [
 
 export const CLASS_PERIODS = [1, 2, 4, 5, 7];
 
-// dayIndex is optional (defaults to 0) so existing callers keep working,
-// but passing it makes the rotation vary by day as well as grade/period.
 export const getSubjectForSlot = (grade, periodId, subjects, dayIndex = 0) => {
   if (!subjects || subjects.length === 0) return null;
 
@@ -29,11 +27,6 @@ export const getSubjectForSlot = (grade, periodId, subjects, dayIndex = 0) => {
   const periodIndex = CLASS_PERIODS.indexOf(periodId);
 
   if (gradeIndex === -1 || periodIndex === -1) return null;
-
-  // Deterministic rotation based on grade, period and day.
-  // Multiplying grade/day by co-prime-ish factors avoids different
-  // grades/days collapsing onto the same subject when the subject
-  // count is small (e.g. all "A" sections showing an identical table).
   const rotationSeed = periodIndex + gradeIndex * 3 + dayIndex * 5;
   return subjects[rotationSeed % subjects.length];
 };

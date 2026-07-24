@@ -15,11 +15,6 @@ const Register = () => {
   const [selectedGrades, setSelectedGrades] = useState([]);
   const [error, setError] = useState('');
   const { register, loading } = useAuth();
-
-  // Subjects and grades must match the exact values used everywhere else
-  // in the app (Admin's subject list and the shared ALL_GRADES list),
-  // otherwise a registered teacher's name never matches up with the
-  // generated timetable slots.
   useEffect(() => {
     const fetchSubjects = async () => {
       try {
@@ -134,7 +129,7 @@ const Register = () => {
           {subjectsLoading ? (
             <p style={{ color: '#888', margin: 0 }}>Loading subjects...</p>
           ) : subjects.length === 0 ? (
-            <p style={{ color: '#888', margin: 0 }}>No subjects available yet. Ask an admin to add subjects first.</p>
+            <p style={{ color: '#888', margin: 0 }}>No subjects available yet.</p>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '5px' }}>
               {subjects.map(subject => (

@@ -25,20 +25,34 @@ const AdminDashboard = () => {
   }, []);
 
   const fetchData = async () => {
-    try {
-      const [teachersRes, subjectsRes, leavesRes] = await Promise.all([
-        API.get('/teachers'),
-        API.get('/subjects'),
-        API.get('/leaves')
-      ]);
-      setTeachers(teachersRes.data.teachers || []);
-      setSubjects(subjectsRes.data.subjects || []);
-      setLeaves(leavesRes.data.leaves || []);
-    } catch (error) {
-      console.error('Error fetching data:', error);
-    } finally {
-      setLoading(false);
+    // Promise.allSettled instead of Promise.all: if /leaves (or any one
+    // request) fails, the others still populate instead of every list
+    // silently going blank.
+    const [teachersRes, subjectsRes, leavesRes] = await Promise.allSettled([
+      API.get('/teachers'),
+      API.get('/subjects'),
+      API.get('/leaves')
+    ]);
+
+    if (teachersRes.status === 'fulfilled') {
+      setTeachers(teachersRes.value.data.teachers || []);
+    } else {
+      console.error('Error fetching teachers:', teachersRes.reason);
     }
+
+    if (subjectsRes.status === 'fulfilled') {
+      setSubjects(subjectsRes.value.data.subjects || []);
+    } else {
+      console.error('Error fetching subjects:', subjectsRes.reason);
+    }
+
+    if (leavesRes.status === 'fulfilled') {
+      setLeaves(leavesRes.value.data.leaves || []);
+    } else {
+      console.error('Error fetching leaves:', leavesRes.reason);
+    }
+
+    setLoading(false);
   };
 
   const addTeacher = async () => {
