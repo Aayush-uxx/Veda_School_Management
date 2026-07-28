@@ -1,5 +1,5 @@
 import Teacher from '../model/Teacher.js';
-import Timetable from '../model/Timetable.js';
+import Timetable from '../model/TimeTable.js';
 import Leave from '../model/Leave.js';
 import { sequelize } from '../config/db.js';
 

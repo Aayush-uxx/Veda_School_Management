@@ -33,7 +33,7 @@ const Timetable = sequelize.define('Timetable', {
     allowNull: false,
   },
   subject: {
-    type: DataTypes.STRING(255), // Changed from ENUM to STRING for flexibility
+    type: DataTypes.STRING(255), 
     allowNull: false,
   },
   day: {

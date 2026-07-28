@@ -1,11 +1,86 @@
 import Timetable from '../model/Timetable.js';
 import Teacher from '../model/Teacher.js';
-// Create a fixed slot in the master schedule
+import Subject from '../model/Subject.js';
+
+const CLASS_PERIODS = [
+  { id: 1, time: '10:00-10:45' },
+  { id: 2, time: '10:45-11:30' },
+  { id: 4, time: '11:45-12:30' },
+  { id: 5, time: '12:30-1:15' },
+  { id: 7, time: '2:00-2:45' },
+];
+const BACKEND_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+const GRADES = [1, 2, 3, 4, 5];
+const SECTIONS = ['A', 'B'];
+
+export const generateMasterTimetable = async () => {
+  const subjectRows = await Subject.findAll();
+  if (subjectRows.length === 0) return; // nothing to schedule until subjects exist
+
+  const subjectNames = subjectRows.map(s => s.name);
+  const teachers = await Teacher.findAll({ where: { role: 'teacher' } });
+
+  // Tracks which day-period slots each teacher is already committed to,
+  // across every grade/section — prevents the same teacher being placed
+  // in two different classes at the same time.
+  const teacherBusy = {};
+
+  for (const grade of GRADES) {
+    for (const section of SECTIONS) {
+      const gradeIndex = GRADES.indexOf(grade) * SECTIONS.length + SECTIONS.indexOf(section);
+      const gradeLabel = `Grade ${grade} ${section}`;
+
+      for (let dayIndex = 0; dayIndex < BACKEND_DAYS.length; dayIndex++) {
+        const day = BACKEND_DAYS[dayIndex];
+
+        for (let periodIndex = 0; periodIndex < CLASS_PERIODS.length; periodIndex++) {
+          const period = CLASS_PERIODS[periodIndex];
+
+          const rotationSeed = periodIndex + gradeIndex * 3 + dayIndex * 5;
+          const subject = subjectNames[rotationSeed % subjectNames.length];
+          const slotKey = `${day}-${period.id}`;
+
+          const candidate = teachers.find(
+            t => t.subjects?.includes(subject) && t.grades?.includes(gradeLabel)
+          );
+
+          let teacherId = null;
+          if (candidate) {
+            if (!teacherBusy[candidate.id]) teacherBusy[candidate.id] = new Set();
+            if (!teacherBusy[candidate.id].has(slotKey)) {
+              teacherId = candidate.id;
+              teacherBusy[candidate.id].add(slotKey);
+            }
+            // else: this teacher is already teaching another grade at this
+            // exact day/period, so this slot is left unassigned rather than
+            // double-booking them.
+          }
+
+          const [slot] = await Timetable.findOrCreate({
+            where: { grade, section, day, period: period.id },
+            defaults: {
+              subject,
+              time: period.time,
+              teacher_id: teacherId,
+              is_permanent: true,
+            },
+          });
+
+          await slot.update({
+            subject,
+            time: period.time,
+            teacher_id: teacherId,
+          });
+        }
+      }
+    }
+  }
+};
+
 export const createFixedSlot = async (req, res) => {
   try {
     const { grade, section, day, period, subject, time } = req.body;
     
-    // Check if slot already exists
     const existing = await Timetable.findOne({ where: { grade, section, day, period } });
     if (existing) {
       return res.status(400).json({ message: 'Slot already exists for this grade/section/time' });
@@ -28,7 +103,6 @@ export const createFixedSlot = async (req, res) => {
   }
 };
 
-// Sync all slots for a teacher based on their assigned subjects/grades/sections
 export const syncTeacherTimetable = async (teacherId) => {
   try {
     const teacher = await Teacher.findByPk(teacherId);
@@ -36,10 +110,8 @@ export const syncTeacherTimetable = async (teacherId) => {
 
     const { subjects, grades, sections } = teacher;
 
-    // Clear existing slots for this teacher
     await Timetable.update({ teacher_id: null }, { where: { teacher_id: teacherId } });
 
-    // Find all slots matching the teacher's profile
     const slots = await Timetable.findAll({
       where: {
         subject: subjects,
@@ -48,7 +120,6 @@ export const syncTeacherTimetable = async (teacherId) => {
       },
     });
 
-    // Check for conflicts before assigning
     const assignedSlots = {};
     for (const slot of slots) {
       const key = `${slot.day}-${slot.period}`;
@@ -58,7 +129,6 @@ export const syncTeacherTimetable = async (teacherId) => {
       }
       assignedSlots[key] = true;
 
-      // Assign teacher to the slot
       await slot.update({ teacher_id: teacherId });
     }
   } catch (error) {
@@ -66,14 +136,12 @@ export const syncTeacherTimetable = async (teacherId) => {
   }
 };
 export const assignTeacher = async (req, res) => {
-  // This handles both creating/updating a slot and manual teacher assignment
   try {
     const { teacher_id, grade, section, day, period, subject, time } = req.body;
     
     let slot = await Timetable.findOne({ where: { grade, section, day, period } });
     
     const updateData = { subject, time };
-    // Only update teacher_id if it's explicitly provided (not undefined)
     if (teacher_id !== undefined) {
       updateData.teacher_id = teacher_id || null;
     }
@@ -127,7 +195,6 @@ export const getTimetableByTeacher = async (req, res) => {
   try {
     const { teacher_id } = req.params;
 
-    // Check if user is admin or the teacher themselves
     if (req.teacher.role !== 'admin' && req.teacher.id !== parseInt(teacher_id)) {
       return res.status(403).json({ message: 'Access denied. You can only view your own timetable.' });
     }

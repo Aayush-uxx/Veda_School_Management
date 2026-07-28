@@ -14,6 +14,7 @@ const TeacherPage = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('my-timetable');
   const [selectedGrade, setSelectedGrade] = useState('');
+
   const [myTimetable, setMyTimetable] = useState([]);
   const [gradeTimetable, setGradeTimetable] = useState([]);
   const [gradeLoading, setGradeLoading] = useState(false);
@@ -64,6 +65,7 @@ const TeacherPage = () => {
       setGradeLoading(false);
     }
   };
+
   const getMySlots = (dayName, periodId) => {
     const dayKey = dayName.toLowerCase();
     return myTimetable.filter(t => t.day === dayKey && t.period === periodId);
@@ -118,6 +120,7 @@ const TeacherPage = () => {
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", fontFamily: "Arial" }}>
+      {}
       <div className="sidebar no-print" style={{ width: "220px", background: "#2c3e50", color: "white", padding: "20px" }}>
         <h3>Teacher Panel</h3>
         <p><strong>{user?.name}</strong></p>
@@ -152,6 +155,7 @@ const TeacherPage = () => {
                     <td style={{ padding: '12px', border: '1px solid #ddd', fontWeight: 'bold', background: '#f8f9fa' }}>{day}</td>
                     {PERIODS.map(period => {
                       if (period.isBreak) return <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd', background: '#f9f9f9' }}>-</td>;
+
                       const activeSlots = getMySlots(day, period.id);
 
                       return (

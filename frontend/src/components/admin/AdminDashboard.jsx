@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../services/api';
-import { DAYS, PERIODS, ALL_GRADES, getSubjectForSlot } from '../../utils/timetableLogic';
+import { DAYS, PERIODS, ALL_GRADES } from '../../utils/timetableLogic';
+
+const parseGradeString = (gradeStr) => {
+  const match = gradeStr.match(/Grade (\d+) ([AB])/);
+  if (!match) return null;
+  return { grade: parseInt(match[1], 10), section: match[2] };
+};
 
 const AdminDashboard = () => {
   const { user, logout } = useAuth();
@@ -9,25 +15,25 @@ const AdminDashboard = () => {
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('teachers');
-  
-  const [showTeacherForm, setShowTeacherForm] = useState(false);
-  const [newTeacher, setNewTeacher] = useState({ name: '', email: '', password: '', subject: '', grade: '' });
-  
+
   const [showSubjectForm, setShowSubjectForm] = useState(false);
   const [newSubject, setNewSubject] = useState({ name: '', code: '' });
-  
+
   const [selectedGrade, setSelectedGrade] = useState('');
-  const [generatedTables, setGeneratedTables] = useState([]);
+  const [gradeTimetable, setGradeTimetable] = useState([]);
+  const [gradeLoading, setGradeLoading] = useState(false);
+
   const [leaves, setLeaves] = useState([]);
 
   useEffect(() => {
     fetchData();
   }, []);
 
+  useEffect(() => {
+    if (selectedGrade) fetchGradeTimetable(selectedGrade);
+  }, [selectedGrade]);
+
   const fetchData = async () => {
-    // Promise.allSettled instead of Promise.all: if /leaves (or any one
-    // request) fails, the others still populate instead of every list
-    // silently going blank.
     const [teachersRes, subjectsRes, leavesRes] = await Promise.allSettled([
       API.get('/teachers'),
       API.get('/subjects'),
@@ -55,33 +61,30 @@ const AdminDashboard = () => {
     setLoading(false);
   };
 
-  const addTeacher = async () => {
-    if (!newTeacher.name || !newTeacher.subject || !newTeacher.grade) {
-      alert('Please enter name, subject and grade');
-      return;
-    }
+  const fetchGradeTimetable = async (gradeStr) => {
+    const parsed = parseGradeString(gradeStr);
+    if (!parsed) return;
+    setGradeLoading(true);
     try {
-      const teacherData = {
-        name: newTeacher.name,
-        email: newTeacher.email || `${newTeacher.name.toLowerCase().replace(/ /g, '')}@school.com`,
-        password: newTeacher.password || 'password123',
-        employment_type: 'full-time',
-        subjects: [newTeacher.subject],
-        grades: [newTeacher.grade]
-      };
-      await API.post('/teachers', teacherData);
-      setShowTeacherForm(false);
-      setNewTeacher({ name: '', email: '', password: '', subject: '', grade: '' });
-      fetchData();
+      const res = await API.get(`/timetable/grade/${parsed.grade}/section/${parsed.section}`);
+      setGradeTimetable(res.data.timetable || []);
     } catch (error) {
-      alert(error.response?.data?.message || 'Error adding teacher');
+      console.error('Error fetching grade timetable:', error);
+    } finally {
+      setGradeLoading(false);
     }
+  };
+
+  const getGradeSlot = (dayName, periodId) => {
+    const dayKey = dayName.toLowerCase();
+    return gradeTimetable.find(t => t.day === dayKey && t.period === periodId);
   };
 
   const deleteTeacher = async (id) => {
     if (window.confirm('Remove this teacher?')) {
       await API.delete(`/teachers/${id}`);
       fetchData();
+      if (selectedGrade) fetchGradeTimetable(selectedGrade);
     }
   };
 
@@ -103,20 +106,8 @@ const AdminDashboard = () => {
     }
   };
 
-  const generateTimetable = () => {
-    if (!selectedGrade) {
-      alert('Select a grade first');
-      return;
-    }
-    if (generatedTables.includes(selectedGrade)) {
-      alert('Table already exists');
-      return;
-    }
-    setGeneratedTables([...generatedTables, selectedGrade]);
-  };
-
-  const printTable = (id) => {
-    const content = document.getElementById(id).innerHTML;
+  const printTable = () => {
+    const content = document.getElementById('admin-grade-table').innerHTML;
     const win = window.open('', '_blank');
     win.document.write(`<html><head><title>Timetable</title><style>table{border-collapse:collapse;width:100%;}th,td{border:1px solid #000;padding:8px;text-align:center;}thead th{background:#3498db;color:#fff;}@media print{.no-print{display:none;}}</style></head><body>${content}</body></html>`);
     win.document.close();
@@ -124,29 +115,27 @@ const AdminDashboard = () => {
     win.print();
   };
 
-  const downloadCSV = (grade) => {
-    const subjectList = subjects.map(s => s.name);
-    const headers = ['Day', ...PERIODS.map(p => p.isBreak ? 'Break' : p.name)];
-    const rows = DAYS.map((day, dayIndex) => {
+  const downloadCSV = () => {
+    const headers = ['Day', ...PERIODS.map(p => (p.isBreak ? 'Break' : p.name))];
+    const rows = DAYS.map(day => {
       const row = [day];
       PERIODS.forEach(period => {
         if (period.isBreak) {
           row.push('Break');
         } else {
-          const subjectName = getSubjectForSlot(grade, period.id, subjectList, dayIndex);
-          const teacher = teachers.find(t => t.subjects?.includes(subjectName) && t.grades?.includes(grade));
-          row.push(`${subjectName || '-'} (${teacher ? teacher.name : '-'})`);
+          const slot = getGradeSlot(day, period.id);
+          row.push(`${slot?.subject || '-'} (${slot?.Teacher?.name || '-'})`);
         }
       });
       return row.join(',');
     });
-    
+
     const csvContent = [headers.join(','), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Timetable_${grade.replace(/ /g, '_')}.csv`;
+    a.download = `Timetable_${selectedGrade.replace(/ /g, '_')}.csv`;
     a.click();
   };
 
@@ -177,21 +166,9 @@ const AdminDashboard = () => {
         {activeTab === 'teachers' && (
           <div>
             <h2>Manage Teachers</h2>
-            <button onClick={() => setShowTeacherForm(!showTeacherForm)} style={{ marginBottom: '15px', padding: '8px 16px', cursor: 'pointer' }}>{showTeacherForm ? 'Cancel' : '+ Add Teacher'}</button>
-            {showTeacherForm && (
-              <div style={{ background: 'white', padding: '20px', borderRadius: '8px', marginBottom: '20px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                <input placeholder="Teacher Name" value={newTeacher.name} onChange={e => setNewTeacher({...newTeacher, name: e.target.value})} style={{ marginRight: '10px', padding: '8px', width: '200px' }} />
-                <select value={newTeacher.subject} onChange={e => setNewTeacher({...newTeacher, subject: e.target.value})} style={{ marginRight: '10px', padding: '8px' }}>
-                  <option value="">Select Subject</option>
-                  {subjects.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
-                </select>
-                <select value={newTeacher.grade} onChange={e => setNewTeacher({...newTeacher, grade: e.target.value})} style={{ marginRight: '10px', padding: '8px' }}>
-                  <option value="">Select Grade</option>
-                  {ALL_GRADES.map(g => <option key={g} value={g}>{g}</option>)}
-                </select>
-                <button onClick={addTeacher} style={{ padding: '8px 16px', background: '#2ecc71', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Add Teacher</button>
-              </div>
-            )}
+            <p style={{ color: '#7f8c8d', marginTop: '-8px', marginBottom: '15px' }}>
+              Teachers register themselves. Admin can view and remove, not add.
+            </p>
             <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', borderRadius: '8px', overflow: 'hidden' }}>
               <thead style={{ background: '#3498db', color: 'white' }}>
                 <tr><th style={{ padding: '12px' }}>Subject</th><th style={{ padding: '12px' }}>Grade</th><th style={{ padding: '12px' }}>Teacher</th><th style={{ padding: '12px' }}>Action</th></tr>
@@ -216,8 +193,8 @@ const AdminDashboard = () => {
             <button onClick={() => setShowSubjectForm(!showSubjectForm)} style={{ marginBottom: '15px', padding: '8px 16px', cursor: 'pointer' }}>{showSubjectForm ? 'Cancel' : '+ Add Subject'}</button>
             {showSubjectForm && (
               <div style={{ background: 'white', padding: '20px', borderRadius: '8px', marginBottom: '20px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                <input placeholder="Subject Name" value={newSubject.name} onChange={e => setNewSubject({...newSubject, name: e.target.value})} style={{ marginRight: '10px', padding: '8px' }} />
-                <input placeholder="Code" value={newSubject.code} onChange={e => setNewSubject({...newSubject, code: e.target.value})} style={{ marginRight: '10px', padding: '8px' }} />
+                <input placeholder="Subject Name" value={newSubject.name} onChange={e => setNewSubject({ ...newSubject, name: e.target.value })} style={{ marginRight: '10px', padding: '8px' }} />
+                <input placeholder="Code" value={newSubject.code} onChange={e => setNewSubject({ ...newSubject, code: e.target.value })} style={{ marginRight: '10px', padding: '8px' }} />
                 <button onClick={addSubject} style={{ padding: '8px 16px', background: '#2ecc71', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Add Subject</button>
               </div>
             )}
@@ -240,54 +217,59 @@ const AdminDashboard = () => {
 
         {activeTab === 'timetable' && (
           <div>
-            <h2>Generate Timetable</h2>
+            <h2>Timetable</h2>
+            <p style={{ color: '#7f8c8d', marginTop: '-8px', marginBottom: '15px' }}>
+              Auto-generated from registered teachers — nothing to generate manually here.
+            </p>
             <div style={{ marginBottom: '20px' }}>
               <label style={{ marginRight: '10px' }}>Select Grade:</label>
-              <select value={selectedGrade} onChange={e => setSelectedGrade(e.target.value)} style={{ padding: '8px', marginRight: '10px' }}>
+              <select value={selectedGrade} onChange={e => setSelectedGrade(e.target.value)} style={{ padding: '8px' }}>
                 <option value="">Select Grade</option>
                 {ALL_GRADES.map(g => <option key={g} value={g}>{g}</option>)}
               </select>
-              <button onClick={generateTimetable} style={{ padding: '8px 16px', background: '#3498db', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Generate Timetable</button>
             </div>
 
-            {generatedTables.map(grade => (
-              <div key={grade} id={`table-${grade.replace(/ /g, '')}`} style={{ background: 'white', padding: '20px', borderRadius: '8px', marginBottom: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+            {selectedGrade && (
+              <div id="admin-grade-table" style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3>{grade} Timetable</h3>
+                  <h3>{selectedGrade} Timetable</h3>
                   <div className="no-print">
-                    <button onClick={() => downloadCSV(grade)} style={{ background: '#27ae60', color: 'white', border: 'none', padding: '6px 12px', marginRight: '5px', borderRadius: '4px', cursor: 'pointer' }}>CSV</button>
-                    <button onClick={() => printTable(`table-${grade.replace(/ /g, '')}`)} style={{ background: '#8e44ad', color: 'white', border: 'none', padding: '6px 12px', marginRight: '5px', borderRadius: '4px', cursor: 'pointer' }}>Print</button>
-                    <button onClick={() => setGeneratedTables(generatedTables.filter(g => g !== grade))} style={{ background: '#95a5a6', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer' }}>Remove</button>
+                    <button onClick={downloadCSV} style={{ background: '#27ae60', color: 'white', border: 'none', padding: '6px 12px', marginRight: '5px', borderRadius: '4px', cursor: 'pointer' }}>CSV</button>
+                    <button onClick={printTable} style={{ background: '#8e44ad', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer' }}>Print</button>
                   </div>
                 </div>
-                <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '15px' }}>
-                  <thead>
-                    <tr style={{ background: '#2c3e50', color: 'white' }}>
-                      <th style={{ padding: '12px', border: '1px solid #ddd' }}>Day/Period</th>
-                      {PERIODS.map(p => <th key={p.id} style={{ padding: '12px', border: '1px solid #ddd' }}>{p.isBreak ? 'Break' : p.name}<br/><small>{p.time}</small></th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {DAYS.map((day, dayIndex) => (
-                      <tr key={day}>
-                        <td style={{ padding: '12px', border: '1px solid #ddd', fontWeight: 'bold', background: '#f8f9fa' }}>{day}</td>
-                        {PERIODS.map(period => {
-                          if (period.isBreak) return <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd', background: '#f9f9f9', color: '#999' }}>Break</td>;
-                          const subjectName = getSubjectForSlot(grade, period.id, subjects.map(s => s.name), dayIndex);
-                          const assignedTeacher = teachers.find(t => t.subjects?.includes(subjectName) && t.grades?.includes(grade));
-                          return (
-                            <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd' }}>
-                              <div style={{ fontWeight: 'bold', color: '#2980b9' }}>{subjectName || '-'}</div>
-                              <div style={{ fontSize: '11px', color: '#7f8c8d', marginTop: '4px' }}>{assignedTeacher ? assignedTeacher.name : '-'}</div>
-                            </td>
-                          );
-                        })}
+
+                {gradeLoading ? (
+                  <p style={{ padding: '20px', textAlign: 'center' }}>Loading...</p>
+                ) : (
+                  <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '15px' }}>
+                    <thead>
+                      <tr style={{ background: '#2c3e50', color: 'white' }}>
+                        <th style={{ padding: '12px', border: '1px solid #ddd' }}>Day/Period</th>
+                        {PERIODS.map(p => <th key={p.id} style={{ padding: '12px', border: '1px solid #ddd' }}>{p.isBreak ? 'Break' : p.name}<br /><small>{p.time}</small></th>)}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {DAYS.map(day => (
+                        <tr key={day}>
+                          <td style={{ padding: '12px', border: '1px solid #ddd', fontWeight: 'bold', background: '#f8f9fa' }}>{day}</td>
+                          {PERIODS.map(period => {
+                            if (period.isBreak) return <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd', background: '#f9f9f9', color: '#999' }}>Break</td>;
+                            const slot = getGradeSlot(day, period.id);
+                            return (
+                              <td key={period.id} style={{ padding: '12px', border: '1px solid #ddd' }}>
+                                <div style={{ fontWeight: 'bold', color: '#2980b9' }}>{slot?.subject || '-'}</div>
+                                <div style={{ fontSize: '11px', color: '#7f8c8d', marginTop: '4px' }}>{slot?.Teacher?.name || '-'}</div>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
               </div>
-            ))}
+            )}
           </div>
         )}
 

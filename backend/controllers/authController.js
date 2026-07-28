@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import Teacher from '../model/Teacher.js';
-
+import { generateMasterTimetable } from './timetableController.js';
 
 export const register = async (req, res) => {
   try {
@@ -28,6 +28,9 @@ export const register = async (req, res) => {
       subjects: subjects || [],
       grades: grades || [],
     });
+
+    await generateMasterTimetable();
+
     const token = jwt.sign(
       { id: teacher.id, email: teacher.email, role: teacher.role },
       process.env.JWT_SECRET,
