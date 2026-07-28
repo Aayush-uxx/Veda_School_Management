@@ -1,4 +1,4 @@
-import Timetable from '../model/Timetable.js';
+import Timetable from '../model/TimeTable.js';
 import Teacher from '../model/Teacher.js';
 import Subject from '../model/Subject.js';
 
@@ -15,14 +15,11 @@ const SECTIONS = ['A', 'B'];
 
 export const generateMasterTimetable = async () => {
   const subjectRows = await Subject.findAll();
-  if (subjectRows.length === 0) return; // nothing to schedule until subjects exist
+  if (subjectRows.length === 0) return; 
 
   const subjectNames = subjectRows.map(s => s.name);
   const teachers = await Teacher.findAll({ where: { role: 'teacher' } });
 
-  // Tracks which day-period slots each teacher is already committed to,
-  // across every grade/section — prevents the same teacher being placed
-  // in two different classes at the same time.
   const teacherBusy = {};
 
   for (const grade of GRADES) {
@@ -51,9 +48,6 @@ export const generateMasterTimetable = async () => {
               teacherId = candidate.id;
               teacherBusy[candidate.id].add(slotKey);
             }
-            // else: this teacher is already teaching another grade at this
-            // exact day/period, so this slot is left unassigned rather than
-            // double-booking them.
           }
 
           const [slot] = await Timetable.findOrCreate({
@@ -93,7 +87,7 @@ export const createFixedSlot = async (req, res) => {
       period,
       subject,
       time,
-      teacher_id: null, // No teacher yet
+      teacher_id: null, 
       is_permanent: true
     });
 
@@ -125,7 +119,7 @@ export const syncTeacherTimetable = async (teacherId) => {
       const key = `${slot.day}-${slot.period}`;
       if (assignedSlots[key]) {
         console.error(`Conflict detected for teacher ${teacherId} on ${key}`);
-        continue; // Skip conflicting slots
+        continue; 
       }
       assignedSlots[key] = true;
 

@@ -25,6 +25,14 @@ const TeacherPage = () => {
   const [leaveReason, setLeaveReason] = useState("");
   const [message, setMessage] = useState("");
 
+  const [settingsEmail, setSettingsEmail] = useState(user?.email || "");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [settingsMessage, setSettingsMessage] = useState("");
+  const [settingsError, setSettingsError] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
+
   useEffect(() => {
     if (user && user.id) {
       fetchData();
@@ -115,6 +123,35 @@ const TeacherPage = () => {
     }
   };
 
+  const handleUpdateProfile = async (e) => {
+    e.preventDefault();
+    setSettingsMessage("");
+    setSettingsError("");
+
+    if (newPassword && newPassword !== confirmPassword) {
+      setSettingsError("New passwords do not match");
+      return;
+    }
+
+    setSavingSettings(true);
+    try {
+      const payload = { email: settingsEmail };
+      if (newPassword) {
+        payload.currentPassword = currentPassword;
+        payload.newPassword = newPassword;
+      }
+      await API.put("/teachers/me", payload);
+      setSettingsMessage("Profile updated successfully.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      setSettingsError(error.response?.data?.message || "Error updating profile");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
   if (loading) return <div style={{ padding: "20px" }}>Loading...</div>;
   if (!user) return <div style={{ padding: "20px" }}>Please login</div>;
 
@@ -129,6 +166,7 @@ const TeacherPage = () => {
         <p onClick={() => setActiveTab('my-timetable')} style={{ cursor: 'pointer', padding: '10px', background: activeTab === 'my-timetable' ? '#34495e' : '', borderRadius: '4px' }}>📋 My Timetable</p>
         <p onClick={() => setActiveTab('whole-school')} style={{ cursor: 'pointer', padding: '10px', background: activeTab === 'whole-school' ? '#34495e' : '', borderRadius: '4px' }}>🌐 Whole School</p>
         <p onClick={() => setActiveTab('leaves')} style={{ cursor: 'pointer', padding: '10px', background: activeTab === 'leaves' ? '#34495e' : '', borderRadius: '4px' }}>📝 Apply Leave</p>
+        <p onClick={() => setActiveTab('settings')} style={{ cursor: 'pointer', padding: '10px', background: activeTab === 'settings' ? '#34495e' : '', borderRadius: '4px' }}>⚙️ Account Settings</p>
         <button onClick={logout} style={{ width: '100%', marginTop: '20px', padding: '10px', background: '#e74c3c', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Logout</button>
       </div>
 
@@ -263,6 +301,61 @@ const TeacherPage = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {activeTab === 'settings' && (
+          <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', maxWidth: '450px' }}>
+            <h2>Account Settings</h2>
+            {settingsMessage && <p style={{ color: '#27ae60' }}>{settingsMessage}</p>}
+            {settingsError && <p style={{ color: 'red' }}>{settingsError}</p>}
+            <form onSubmit={handleUpdateProfile}>
+              <div style={{ marginBottom: '15px' }}>
+                <label style={{ display: 'block', marginBottom: '5px' }}>Email</label>
+                <input
+                  type="email"
+                  value={settingsEmail}
+                  onChange={e => setSettingsEmail(e.target.value)}
+                  required
+                  style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
+                />
+              </div>
+
+              <hr style={{ margin: '20px 0', borderColor: '#eee' }} />
+              <p style={{ color: '#7f8c8d', fontSize: '14px', marginBottom: '10px' }}>Leave password fields blank to keep your current password.</p>
+
+              <div style={{ marginBottom: '15px' }}>
+                <label style={{ display: 'block', marginBottom: '5px' }}>Current Password</label>
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={e => setCurrentPassword(e.target.value)}
+                  style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
+                />
+              </div>
+              <div style={{ marginBottom: '15px' }}>
+                <label style={{ display: 'block', marginBottom: '5px' }}>New Password</label>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={e => setNewPassword(e.target.value)}
+                  style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
+                />
+              </div>
+              <div style={{ marginBottom: '15px' }}>
+                <label style={{ display: 'block', marginBottom: '5px' }}>Confirm New Password</label>
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={e => setConfirmPassword(e.target.value)}
+                  style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
+                />
+              </div>
+
+              <button type="submit" disabled={savingSettings} style={{ padding: '10px 20px', background: savingSettings ? '#95a5a6' : '#2ecc71', color: 'white', border: 'none', borderRadius: '4px', cursor: savingSettings ? 'default' : 'pointer' }}>
+                {savingSettings ? 'Saving...' : 'Save Changes'}
+              </button>
+            </form>
           </div>
         )}
       </div>

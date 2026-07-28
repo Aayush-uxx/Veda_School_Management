@@ -166,9 +166,7 @@ const AdminDashboard = () => {
         {activeTab === 'teachers' && (
           <div>
             <h2>Manage Teachers</h2>
-            <p style={{ color: '#7f8c8d', marginTop: '-8px', marginBottom: '15px' }}>
-              Teachers register themselves. Admin can view and remove, not add.
-            </p>
+            
             <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', borderRadius: '8px', overflow: 'hidden' }}>
               <thead style={{ background: '#3498db', color: 'white' }}>
                 <tr><th style={{ padding: '12px' }}>Subject</th><th style={{ padding: '12px' }}>Grade</th><th style={{ padding: '12px' }}>Teacher</th><th style={{ padding: '12px' }}>Action</th></tr>
@@ -218,9 +216,7 @@ const AdminDashboard = () => {
         {activeTab === 'timetable' && (
           <div>
             <h2>Timetable</h2>
-            <p style={{ color: '#7f8c8d', marginTop: '-8px', marginBottom: '15px' }}>
-              Auto-generated from registered teachers — nothing to generate manually here.
-            </p>
+            
             <div style={{ marginBottom: '20px' }}>
               <label style={{ marginRight: '10px' }}>Select Grade:</label>
               <select value={selectedGrade} onChange={e => setSelectedGrade(e.target.value)} style={{ padding: '8px' }}>

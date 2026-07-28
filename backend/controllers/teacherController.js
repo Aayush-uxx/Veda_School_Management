@@ -1,4 +1,5 @@
 import Teacher from '../model/Teacher.js';
+import bcrypt from 'bcryptjs';
 import { generateMasterTimetable } from './timetableController.js';
 
 export const getAllTeachers = async (req, res) => {
@@ -62,6 +63,44 @@ export const updateTeacher = async (req, res) => {
 
     const { password: _, ...teacherData } = teacher.toJSON();
     res.json({ success: true, message: 'Teacher updated and timetable synced', teacher: teacherData });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+export const updateProfile = async (req, res) => {
+  try {
+    const teacher = await Teacher.findByPk(req.teacher.id);
+    if (!teacher) {
+      return res.status(404).json({ message: 'Teacher not found' });
+    }
+
+    const { email, currentPassword, newPassword } = req.body;
+
+    if (newPassword) {
+      if (!currentPassword) {
+        return res.status(400).json({ message: 'Current password is required to set a new password' });
+      }
+      const isMatch = await bcrypt.compare(currentPassword, teacher.password);
+      if (!isMatch) {
+        return res.status(401).json({ message: 'Current password is incorrect' });
+      }
+      const salt = await bcrypt.genSalt(10);
+      teacher.password = await bcrypt.hash(newPassword, salt);
+    }
+
+    if (email && email !== teacher.email) {
+      const existing = await Teacher.findOne({ where: { email } });
+      if (existing) {
+        return res.status(400).json({ message: 'Email already in use' });
+      }
+      teacher.email = email;
+    }
+
+    await teacher.save();
+
+    const { password: _, ...teacherData } = teacher.toJSON();
+    res.json({ success: true, message: 'Profile updated', teacher: teacherData });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
